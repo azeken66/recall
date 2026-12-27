@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}</style>
+</head>
+<body>
+<title>Еске түсір</title>
+<meta name="claude:search" content="A study trainer in Kazakh, Russian and English. Add a topic with your own questions, answer from memory, rate yourself, and see when to review again. Spaced repetition and active recall.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* one column: header, today's card, topics, add form, how it works */
+:root{--bg:#f3f5fb;--card:#fff;--fg:#171a3a;--muted:#585d80;--line:#d9ddee;--accent:#3b3fd1;--on:#fff;--ok:#17704a;--mid:#8a5800;--no:#b0304a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1030;--card:#191c45;--fg:#eef0ff;--muted:#a9aed6;--line:#31356b;--accent:#a5a8ff;--on:#12143a;--ok:#6fdca8;--mid:#f0bd5c;--no:#ff93a8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1030;--card:#191c45;--fg:#eef0ff;--muted:#a9aed6;--line:#31356b;--accent:#a5a8ff;--on:#12143a;--ok:#6fdca8;--mid:#f0bd5c;--no:#ff93a8;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1{margin:0;font-size:2rem}h2{margin:0 0 8px;font-size:1.15rem}p{margin:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:10px;padding:9px 14px}
+button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+input{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:grid;gap:10px}
+.muted{color:var(--muted);font-size:.92rem}
+.q{font-size:1.3rem;font-weight:600}
+.ans{border-top:1px dashed var(--line);padding-top:10px}
+progress{width:100%;height:14px;accent-color:var(--accent)}summary{cursor:pointer;font-weight:600;padding:6px 0}
+.ok{color:var(--ok)}.mid{color:var(--mid)}.no{color:var(--no)}
+.topic{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.topic>div{min-width:0}
+</style>
+<main>
+<header class="stack">
+ <div class="row" id="langs"><button data-l="kk">Қазақша</button><button data-l="ru">Русский</button><button data-l="en">English</button></div>
+ <h1 data-t="name"></h1><p class="muted" data-t="tag"></p>
+</header>
+<section id="study" aria-live="polite"></section>
+<section><h2 data-t="prog"></h2><div id="prog" class="stack"></div></section>
+<section><h2 data-t="topics"></h2><div id="list"></div></section>
+<section><h2 data-t="add"></h2>
+ <form id="form" class="stack">
+  <input id="topic" data-p="pTopic" required>
+  <input id="question" data-p="pQ" required>
+  <input id="answer" data-p="pA" required>
+  <button class="main" data-t="save"></button>
+  <p class="muted" id="msg" data-t="hint"></p>
+ </form>
+</section>
+<section><h2 data-t="how"></h2><ol id="steps"></ol><p class="muted" data-t="note"></p></section>
+</main>
+<script>
+const T={
+kk:{prog:"Прогресс",known:"Білетін сұрақтар: ",none:"Әзірге жауап берілмеген",newq:"Жауап берілмеген",name:"Еске түсір",tag:"Қайта оқыма. Жатқа еске түсір, ал қайталау күнін сайт айтады.",topics:"Менің тақырыптарым",add:"Сұрақ қосу",pTopic:"Тақырып",pQ:"Сұрақ",pA:"Жауап",save:"Сақтау",hint:"Бір тақырыпқа 3–5 сұрақ қосып көр.",saved:"Сұрақ сақталды.",how:"Қалай жұмыс істейді",steps:["Тақырып пен сұрақтарыңды енгіз.","Конспектіге қарамай жауап бер.","Жауапты ашып, өзіңді бағала.","Айтылған күні қайтып кел."],note:"Дұрыс білсең, аралық 1, 3, 7, 14 күнге ұзарады. Деректер тек осы браузерде сақталады.",today:"Бүгін қайталау: ",done:"Бүгінге бәрі дайын!",next:"Келесі қайталау: ",start:"Бастау",all:"Бәрін қазір қайталау",show:"Жауапты көрсету",think:"Алдымен жауапты ішіңнен айт.",yes:"Білдім",mid:"Қиналдым",no:"Білмедім",in:"Бұл сұрақ қайта келеді: ",cont:"Жалғастыру",del:"Өшіру",sure:"Растау",qs:" сұрақ",example:"мысал",demo:["Фотосинтез",["Фотосинтез кезінде өсімдік қандай газ бөледі?","Оттегі"],["Фотосинтез жасушаның қай бөлігінде жүреді?","Хлоропласта"],["Фотосинтезге қандай энергия керек?","Жарық энергиясы"]]},
+ru:{prog:"Прогресс",known:"Знаю вопросов: ",none:"Пока нет ответов",newq:"Ещё без ответа",name:"Вспомни",tag:"Не перечитывай. Вспоминай по памяти, а сайт подскажет, когда повторить.",topics:"Мои темы",add:"Добавить вопрос",pTopic:"Тема",pQ:"Вопрос",pA:"Ответ",save:"Сохранить",hint:"Добавь по 3–5 вопросов на тему.",saved:"Вопрос сохранён.",how:"Как это работает",steps:["Добавь тему и свои вопросы.","Ответь, не заглядывая в конспект.","Открой ответ и оцени себя.","Вернись в назначенный день."],note:"Если знаешь ответ, интервал растёт: 1, 3, 7, 14 дней. Данные хранятся только в этом браузере.",today:"Повторить сегодня: ",done:"На сегодня всё готово!",next:"Следующее повторение: ",start:"Начать",all:"Повторить всё сейчас",show:"Показать ответ",think:"Сначала ответь про себя.",yes:"Знал",mid:"С трудом",no:"Не знал",in:"Вопрос вернётся: ",cont:"Дальше",del:"Удалить",sure:"Подтвердить",qs:" вопр.",example:"пример",demo:["Фотосинтез",["Какой газ выделяет растение при фотосинтезе?","Кислород"],["В какой части клетки идёт фотосинтез?","В хлоропласте"],["Какая энергия нужна для фотосинтеза?","Энергия света"]]},
+en:{prog:"Progress",known:"Questions you know: ",none:"No answers yet",newq:"Not answered yet",name:"Recall",tag:"Stop rereading. Answer from memory and the site tells you when to review.",topics:"My topics",add:"Add a question",pTopic:"Topic",pQ:"Question",pA:"Answer",save:"Save",hint:"Try adding 3–5 questions per topic.",saved:"Question saved.",how:"How it works",steps:["Add a topic and your own questions.","Answer without looking at your notes.","Reveal the answer and rate yourself.","Come back on the date shown."],note:"When you know an answer, the gap grows: 1, 3, 7, 14 days. Data stays in this browser only.",today:"Due today: ",done:"All done for today!",next:"Next review: ",start:"Start",all:"Review everything now",show:"Show answer",think:"Say your answer first.",yes:"I knew it",mid:"Struggled",no:"Didn't know",in:"This question returns on ",cont:"Continue",del:"Delete",sure:"Confirm",qs:" questions",example:"example",demo:["Photosynthesis",["Which gas do plants release during photosynthesis?","Oxygen"],["In which part of the cell does it happen?","The chloroplast"],["What energy does photosynthesis need?","Light energy"]]}
+};
+const $=s=>document.querySelector(s),KEY="eske-tusir-v1",GAP=[1,3,7,14];
+let lang="kk",cards=[0,1,2].map(i=>({demo:i,step:0,due:0})),queue=[],cur=null,open=false,result=null,armed=null;
+const openLists=new Set(["no"]);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.cards)){cards=s.cards;lang=T[s.lang]?s.lang:"kk"}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lang,cards}))}catch(e){}};
+const t=()=>T[lang];
+const view=c=>c.demo!==undefined?{topic:t().demo[0]+" ("+t().example+")",q:t().demo[c.demo+1][0],a:t().demo[c.demo+1][1]}:c;
+const day=(n=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d.getTime()};
+const date=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,"0");return p(d.getDate())+"."+p(d.getMonth()+1)+"."+d.getFullYear()};
+function el(tag,text,cls,fn){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;if(fn){e.type="button";e.onclick=fn}return e}
+function begin(list){queue=[...list];step()}
+function step(){cur=queue.shift()||null;open=false;result=null;render()}
+function rate(r){
+ let gap=1;
+ if(r==="yes"){gap=GAP[Math.min(cur.step,3)];cur.step++}
+ if(r==="no")cur.step=0;
+ cur.last=r;cur.due=day(gap);result=cur.due;save();render();
+}
+function study(){
+ const box=$("#study");box.replaceChildren();const w=el("div",undefined,"stack");box.append(w);
+ if(cur){
+  const v=view(cur);w.append(el("p",v.topic,"muted"),el("p",v.q,"q"));
+  if(!open){w.append(el("p",t().think,"muted"),el("button",t().show,"main",()=>{open=true;render()}));return}
+  w.append(el("p",v.a,"ans"));
+  if(result){w.append(el("p",t().in+date(result)),el("button",t().cont,"main",step));return}
+  const r=el("div",undefined,"row");
+  [["yes","ok"],["mid","mid"],["no","no"]].forEach(([k,c])=>r.append(el("button",t()[k],c,()=>rate(k))));
+  w.append(r);return;
+ }
+ const due=cards.filter(c=>c.due<=day());
+ w.append(el("h2",due.length?t().today+due.length:t().done));
+ if(due.length)w.append(el("button",t().start,"main",()=>begin(due)));
+ else if(cards.length){w.append(el("p",t().next+date(Math.min(...cards.map(c=>c.due))),"muted"),el("button",t().all,"",()=>begin(cards)))}
+}
+function list(){
+ const box=$("#list");box.replaceChildren();const g=new Map();
+ cards.forEach(c=>{const n=view(c).topic;if(!g.has(n))g.set(n,[]);g.get(n).push(c)});
+ g.forEach((cs,n)=>{
+  const row=el("div",undefined,"topic"),info=el("div");
+  info.append(el("p",n),el("p",cs.length+t().qs+" · "+date(Math.max(day(),Math.min(...cs.map(c=>c.due)))),"muted"));
+  row.append(info,el("button",armed===n?t().sure:t().del,"",()=>{
+   if(armed!==n){armed=n;render();return}
+   cards=cards.filter(c=>!cs.includes(c));queue=queue.filter(c=>!cs.includes(c));if(cs.includes(cur))cur=null;armed=null;save();render()}));
+  box.append(row);
+ });
+}
+ function progress(){
+ const box=$("#prog");box.replaceChildren();
+ const by=k=>cards.filter(c=>(c.last||"newq")===k),n=by("yes").length;
+ const bar=el("progress");bar.max=cards.length||1;bar.value=n;bar.setAttribute("aria-label",t().prog);
+ box.append(el("p",t().known+n+" / "+cards.length+" ("+(cards.length?Math.round(n*100/cards.length):0)+"%)"),bar);
+ if(n===0&&!by("mid").length&&!by("no").length)box.append(el("p",t().none,"muted"));
+ [["yes","ok"],["mid","mid"],["no","no"],["newq","muted"]].forEach(([k,c])=>{
+  const cs=by(k),d=el("details"),ul=el("ul");d.dataset.k=k;d.open=openLists.has(k);
+  d.ontoggle=()=>d.open?openLists.add(k):openLists.delete(k);
+  d.append(el("summary",t()[k]+": "+cs.length,c));
+  cs.forEach(x=>{const v=view(x);ul.append(el("li",v.q+" ("+v.topic+")"))});
+  d.append(ul);box.append(d);
+ });
+}
+function render(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t()[e.dataset.t]);
+ document.querySelectorAll("[data-p]").forEach(e=>{e.placeholder=t()[e.dataset.p];e.setAttribute("aria-label",t()[e.dataset.p])});
+ document.querySelectorAll("#langs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===lang));
+ $("#steps").replaceChildren(...t().steps.map(s=>el("li",s)));
+ study();progress();list();
+}
+document.querySelectorAll("#langs button").forEach(b=>b.onclick=()=>{lang=b.dataset.l;save();render()});
+$("#form").onsubmit=e=>{e.preventDefault();
+ const topic=$("#topic").value.trim(),q=$("#question").value.trim(),a=$("#answer").value.trim();
+ if(!topic||!q||!a)return;
+ cards.push({topic,q,a,step:0,due:0});save();$("#question").value="";$("#answer").value="";render();$("#msg").textContent=t().saved};
+render();
+</script>
+</body>
+</html>
